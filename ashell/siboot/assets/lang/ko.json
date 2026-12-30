@@ -1357,5 +1357,15 @@
 "“%@” has run out. Import a new certificate and profile in Settings, under Signing, or pick your Apple ID there.": "“%@”이(가) 만료되었습니다. 설정의 서명에서 새 인증서와 프로파일을 가져오거나 내 Apple ID를 선택하세요.",
 "“%@” isn't an IPv4 address. It should look like 192.168.1.42.": "“%@”은(는) IPv4 주소가 아닙니다. 192.168.1.42와 같은 형식이어야 합니다.",
 "› Developer Mode": "› 개발자 모드",
-"✓ Paired": "✓ 페어링됨"
+"✓ Paired": "✓ 페어링됨",
+"Export for other apps": "다른 앱용으로 내보내기",
+"Saves the certificate, its key and a provisioning profile in Files, for other signers and Blockintouch.": "인증서, 키, 프로비저닝 프로파일을 파일 앱에 저장해 다른 서명 도구와 Blockintouch에서 사용할 수 있게 합니다.",
+"On a free account, what this certificate signs lasts 7 days. Keep these files private: anyone with them can sign apps as you.": "무료 계정에서는 이 인증서로 서명한 앱이 7일 동안 유지됩니다. 이 파일은 비공개로 보관하세요. 파일을 가진 사람은 누구나 내 이름으로 앱에 서명할 수 있습니다.",
+"None, leave it empty": "없음, 비워 두세요",
+"No provisioning profile was added. Install an app, then export again.": "프로비저닝 프로파일이 추가되지 않았습니다. 앱을 설치한 후 다시 내보내세요.",
+"Export certificate (.p12)": "인증서 내보내기 (.p12)",
+"Export with no password": "암호 없이 내보내기",
+"LiveContainer and AltSign use an empty password.": "LiveContainer와 AltSign은 빈 암호를 사용합니다.",
+"Getting a provisioning profile": "프로비저닝 프로파일 가져오는 중",
+"Getting the certificate": "인증서 가져오는 중"
 }

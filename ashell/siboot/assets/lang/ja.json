@@ -1357,5 +1357,15 @@
 "“%@” has run out. Import a new certificate and profile in Settings, under Signing, or pick your Apple ID there.": "「%@」の期限が切れました。「設定」の「署名」で新しい証明書とプロファイルをインポートするか、自分の Apple ID を選んでください。",
 "“%@” isn't an IPv4 address. It should look like 192.168.1.42.": "「%@」は IPv4 アドレスではありません。192.168.1.42 のような形式で入力してください。",
 "› Developer Mode": "› デベロッパモード",
-"✓ Paired": "✓ ペアリング済み"
+"✓ Paired": "✓ ペアリング済み",
+"Export for other apps": "他のアプリ用に書き出す",
+"Saves the certificate, its key and a provisioning profile in Files, for other signers and Blockintouch.": "証明書、その鍵、プロビジョニングプロファイルを「ファイル」に保存します。他の署名ツールや Blockintouch で使えます。",
+"On a free account, what this certificate signs lasts 7 days. Keep these files private: anyone with them can sign apps as you.": "無料アカウントでは、この証明書で署名したものは7日間有効です。これらのファイルは他人に渡さないでください。持っている人はあなたとしてアプリに署名できます。",
+"None, leave it empty": "なし（空欄のまま）",
+"No provisioning profile was added. Install an app, then export again.": "プロビジョニングプロファイルは追加されていません。アプリをインストールしてから、もう一度書き出してください。",
+"Export certificate (.p12)": "証明書を書き出す (.p12)",
+"Export with no password": "パスワードなしで書き出す",
+"LiveContainer and AltSign use an empty password.": "LiveContainer と AltSign は空のパスワードを使います。",
+"Getting a provisioning profile": "プロビジョニングプロファイルを取得中",
+"Getting the certificate": "証明書を取得中"
 }

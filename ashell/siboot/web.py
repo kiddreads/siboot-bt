@@ -704,6 +704,9 @@ def action(app, r, web):
             return task("certs", "Revoking", lambda x: x.revoke(serial))
         if a == "export_cert":
             return {"ok": True, "file": app.export_certificate(_s(r, "password"))}
+        if a == "export_bundle":
+            empty = r.get("empty") is True
+            return task("certs", "Export certificate", lambda x: x.export_bundle(empty))
         if a == "import_cert":
             # A wrong password is answered here, with its popup still open.
             key = app.open_certificate(_s(r, "data"), _s(r, "password"))

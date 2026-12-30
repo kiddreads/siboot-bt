@@ -13,7 +13,7 @@ import threading
 import time
 import traceback
 
-from . import (VERSION, ashell, awake, catalog, customize, devportal, handoff, held, http, install, lcapps, location,
+from . import (certexport, VERSION, ashell, awake, catalog, customize, devportal, handoff, held, http, install, lcapps, location,
                loopback, maps, mobiledata, owncert, planner, report, routes, sidebyside, sources, state, update)
 from .apple import accounts, anisette, gsa, portal as portal_mod
 from .device import dvt, jit, services, session as session_mod, tcp, tls_psk, xpc
@@ -367,7 +367,7 @@ class App:
             "account": {"email": "", "team": "", "team_name": "", "free": None},
             "choice": None, "custom": None, "run": self._run(catalog.SIDEINSTALLER), "task": None,
             "question": None, "next_id": 0, "pairing": None, "versions": None, "madeira_stable": None,
-            "apps": None, "unused": [], "certs": None, "targets": None, "app_ids": None, "jit_apps": None, "jit_txm": False,
+            "apps": None, "unused": [], "certs": None, "exported": None, "targets": None, "app_ids": None, "jit_apps": None, "jit_txm": False,
             "lc_apps": None, "portal": None, "update": None, "crashes": None,
             "catalog": sources.cached_catalog(), "sources": sources.sources(), "refreshing": False,
         }
@@ -429,7 +429,7 @@ class App:
                 "task": i["task"],
                 "question": i["question"], "pairing": i["pairing"], "versions": versions, "apps": i["apps"],
                 "unused": i["unused"],
-                "certs": i["certs"], "targets": i["targets"], "app_ids": i["app_ids"], "portal": i["portal"],
+                "certs": i["certs"], "exported": i["exported"], "targets": i["targets"], "app_ids": i["app_ids"], "portal": i["portal"],
                 "jit_apps": i["jit_apps"],
                 "jit_txm": i["jit_txm"], "lc_apps": i["lc_apps"], "settings": state.settings(),
                 "jit_on": [{"bundle_id": a.bundle_id, "name": a.name, "prepared": a.prepared} for a in jit.sessions()],
@@ -2248,9 +2248,29 @@ class App:
         cert = self.portal(apple).own_certificate(team.id)
         if cert is None:
             raise Failure("siboot has no certificate on this Apple ID yet: install an app first, which makes it.")
-        data = p12.pkcs12(cert.der, cert.key, password, "siboot")
+        data = p12.pkcs12(cert.der, cert.key, password, "siboot", install.chain(cert.der))
         return {"name": "siboot %s.p12" % team.id, "data": base64.b64encode(data).decode(),
                 "type": "application/x-pkcs12"}
+
+    def export_bundle(self, empty=False):
+        """Tools › Certificates › Export certificate (.p12) (certexport.py).
+        A certificate is made first when there's none, asking before one is
+        revoked, as an install does."""
+        self._keep(exported=None)
+        apple = self.apple()
+        team = self.team(apple)
+        ctx = self.context(apple, team)
+        self.status("Getting the certificate")
+        try:
+            cert = install.certificate(ctx)
+            self.status("Getting a provisioning profile")
+            profile = certexport.profile(ctx.portal, team.id, cert)
+            self.check_cancel()
+            secret = certexport.write(team.id, cert, profile, empty)
+        except portal_mod.PortalError as e:
+            raise Failure(str(e))
+        self._keep(exported={"password": secret, "profile": profile is not None})
+        return "Saved in Files: On My iPhone › %s › siboot › %s" % (ashell.app_name(), certexport.ZIP)
 
     def load_targets(self):
         """Tools › Pairing: the installed apps that read a pairing file."""
@@ -2387,7 +2407,7 @@ class App:
         """What's listed from Apple isn't so any more (an install registers an
         App ID, another team has others): read again as its page opens. With
         the lock."""
-        self.i["certs"] = self.i["app_ids"] = self.i["portal"] = None
+        self.i["certs"] = self.i["app_ids"] = self.i["portal"] = self.i["exported"] = None
 
     def load_jit_apps(self):
         """Tools › JIT: the apps that can be debugged (get-task-allow), with

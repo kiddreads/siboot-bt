@@ -1357,5 +1357,15 @@
 "“%@” has run out. Import a new certificate and profile in Settings, under Signing, or pick your Apple ID there.": "“%@” đã hết hạn. Hãy nhập chứng chỉ và hồ sơ mới trong Cài đặt, ở mục Ký, hoặc chọn Apple ID của bạn ở đó.",
 "“%@” isn't an IPv4 address. It should look like 192.168.1.42.": "“%@” không phải địa chỉ IPv4. Nó phải có dạng như 192.168.1.42.",
 "› Developer Mode": "› Chế độ nhà phát triển",
-"✓ Paired": "✓ Đã ghép nối"
+"✓ Paired": "✓ Đã ghép nối",
+"Export for other apps": "Xuất cho ứng dụng khác",
+"Saves the certificate, its key and a provisioning profile in Files, for other signers and Blockintouch.": "Lưu chứng chỉ, khóa và một hồ sơ cấp phép vào Tệp, cho các công cụ ký khác và Blockintouch.",
+"On a free account, what this certificate signs lasts 7 days. Keep these files private: anyone with them can sign apps as you.": "Với tài khoản miễn phí, những gì chứng chỉ này ký chỉ dùng được 7 ngày. Hãy giữ kín các tệp này: ai có chúng đều có thể ký ứng dụng dưới tên bạn.",
+"None, leave it empty": "Không có, hãy để trống",
+"No provisioning profile was added. Install an app, then export again.": "Không có hồ sơ cấp phép nào được thêm. Hãy cài một ứng dụng rồi xuất lại.",
+"Export certificate (.p12)": "Xuất chứng chỉ (.p12)",
+"Export with no password": "Xuất không mật khẩu",
+"LiveContainer and AltSign use an empty password.": "LiveContainer và AltSign dùng mật khẩu trống.",
+"Getting a provisioning profile": "Đang lấy hồ sơ cấp phép",
+"Getting the certificate": "Đang lấy chứng chỉ"
 }

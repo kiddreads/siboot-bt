@@ -16,6 +16,7 @@ LocationShortcuts.swift).
     siboot pairing save [FOLDER] | import FILE | apps
     siboot devmode                  shows Developer Mode in Settings
     siboot loopback                 on or off
+    siboot certificate [empty]      exports the certificate as .p12
 
 A PLACE is a saved place's name, coordinates as maps copy them, or anything
 the map's search finds. Each command is done by the siboot that runs
@@ -30,7 +31,7 @@ import base64
 import os
 import time
 
-from . import catalog, location, main, maps, routes
+from . import catalog, certexport, location, main, maps, routes
 from .log import line as log
 
 APPS = {"sideinstaller": catalog.SIDEINSTALLER, "sidestore": catalog.SIDESTORE, "livecontainer": catalog.LIVECONTAINER,
@@ -325,5 +326,20 @@ def loopback(words, folder, there):
     return main.run_here("pairing", "Loopback", lambda x: "on" if x.backup_on(tries=3) else "off", failing)
 
 
-KNOWN = {"apps": apps, "install": install, "location": where, "places": places, "route": route, "pairing": pairing,
+def certificate(words, folder, there):
+    if words not in ([], ["empty"]):
+        raise Usage
+    failing, empty = "Can't export the certificate", bool(words)
+    if there:
+        code = main.run_there(there, {"action": "export_bundle", "empty": empty}, failing)
+    else:
+        code = main.run_here("certs", "Export certificate", lambda x: x.export_bundle(empty), failing)
+    if code == 0:
+        # Said here, not in the task's answer, which the log keeps.
+        main.say(certexport.password_line())
+        main.say(certexport.WARNING)
+    return code
+
+
+KNOWN = {"certificate": certificate, "apps": apps, "install": install, "location": where, "places": places, "route": route, "pairing": pairing,
          "devmode": devmode, "loopback": loopback}

@@ -2,6 +2,13 @@
 
 About › Release notes shows them, newest first.
 
+## 2.6.2 (December 2026)
+
+- **Export certificate (.p12)** (Tools › Certificates, or `siboot certificate`): your team's signing certificate and key
+  with Apple's chain, a provisioning profile when there is one, and a password, in Files and as one `.zip`.
+- **Blockintouch keeps its keychain groups** when siboot signs it, so its Bedrock versions can have separate Xbox
+  sign-ins. Install it again for that.
+
 ## 2.6.1 (December 2026)
 
 - **Sign-in gets past Apple's error -29004 in seconds.** Apple turns down most new anisette identities made without a

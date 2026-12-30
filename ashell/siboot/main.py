@@ -6,7 +6,8 @@
     siboot openjit APP open APP with JIT
     siboot openjit lc APP
                        open an app inside LiveContainer with JIT
-    siboot apps, install, location, places, route, pairing, devmode, loopback
+    siboot apps, install, location, places, route, pairing, devmode, loopback,
+    certificate
                        what SideInstaller's Shortcuts actions do (commands.py)
     siboot update      update siboot
     siboot log         print the log
@@ -88,6 +89,8 @@ siboot pairing apps
 siboot devmode  show Developer
                 Mode in Settings
 siboot loopback is it on
+siboot certificate [empty]
+                export the .p12
 siboot update   update siboot
 siboot log      print the log
 siboot --version"""

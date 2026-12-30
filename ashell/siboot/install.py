@@ -361,6 +361,12 @@ def sign(ctx, sh, ipa_path, build, record, kept=None, own=None):
                 "%s.com.kdt.livecontainer.shared.%d" % (prefix, n) for n in range(1, 128)]
         else:
             log("install: the profile doesn't allow LiveContainer's keychain groups, so its apps share one")
+    elif ours:
+        wanted = blockintouch.keychain_groups(ipa, main, prefix)
+        if wanted and (own is None or own.keeps_keychains_apart()):
+            entitlements["keychain-access-groups"] = wanted
+        elif wanted:
+            log("install: the profile doesn't allow Blockintouch's keychain groups, so its sign-ins share one")
     if extra:
         entitlements = customize.merge_entitlements(entitlements, extra, prefix)
 

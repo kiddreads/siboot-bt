@@ -1357,5 +1357,15 @@
 "“%@” has run out. Import a new certificate and profile in Settings, under Signing, or pick your Apple ID there.": "“%@” è scaduto. Importa un nuovo certificato con il suo profilo in Impostazioni, sotto Firma, o scegli lì il tuo Apple ID.",
 "“%@” isn't an IPv4 address. It should look like 192.168.1.42.": "“%@” non è un indirizzo IPv4. Dovrebbe somigliare a 192.168.1.42.",
 "› Developer Mode": "› Modalità sviluppatore",
-"✓ Paired": "✓ Abbinato"
+"✓ Paired": "✓ Abbinato",
+"Export for other apps": "Esporta per altre app",
+"Saves the certificate, its key and a provisioning profile in Files, for other signers and Blockintouch.": "Salva in File il certificato, la sua chiave e un profilo di provisioning, per altri firmatari e Blockintouch.",
+"On a free account, what this certificate signs lasts 7 days. Keep these files private: anyone with them can sign apps as you.": "Con un account gratuito, ciò che firma questo certificato dura 7 giorni. Tieni privati questi file: chi li ha può firmare app a tuo nome.",
+"None, leave it empty": "Nessuna, lascia vuoto",
+"No provisioning profile was added. Install an app, then export again.": "Nessun profilo di provisioning aggiunto. Installa un'app, poi esporta di nuovo.",
+"Export certificate (.p12)": "Esporta certificato (.p12)",
+"Export with no password": "Esporta senza password",
+"LiveContainer and AltSign use an empty password.": "LiveContainer e AltSign usano una password vuota.",
+"Getting a provisioning profile": "Recupero di un profilo di provisioning",
+"Getting the certificate": "Recupero del certificato"
 }

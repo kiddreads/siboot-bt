@@ -105,11 +105,14 @@ def _attributes(local_key_id, name):
                       der.seq(der.oid("1.2.840.113549.1.9.21"), der.set_of(der.octets(local_key_id))))
 
 
-def pkcs12(cert, key, password, name):
-    """The certificate (DER) and its key as a .p12 protected by `password`."""
+def pkcs12(cert, key, password, name, others=()):
+    """The certificate (DER) and its key as a .p12 protected by `password`.
+    `others`: certificates (DER) that go with it, its issuers say."""
     attrs = _attributes(hashlib.sha1(cert).digest(), name)
     cert_bag = der.seq(der.oid(CERT_BAG),
                        der.ctx(0, der.seq(der.oid("1.2.840.113549.1.9.22.1"), der.ctx(0, der.octets(cert)))), attrs)
+    other_bags = [der.seq(der.oid(CERT_BAG), der.ctx(0, der.seq(der.oid("1.2.840.113549.1.9.22.1"),
+                                                             der.ctx(0, der.octets(c))))) for c in others]
     salt, iv = os.urandom(16), os.urandom(16)
     aes_key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS, 32)
     sealed = crypto.aes_cbc(aes_key, iv, crypto.pkcs7_pad(crypto.rsa_to_der(key)), True)
@@ -118,7 +121,7 @@ def pkcs12(cert, key, password, name):
                 der.seq(der.octets(salt), der.integer(ITERATIONS), der.seq(der.oid("1.2.840.113549.2.9"), der.null()))),
         der.seq(der.oid("2.16.840.1.101.3.4.1.42"), der.octets(iv))))
     key_bag = der.seq(der.oid(SHROUDED_KEY_BAG), der.ctx(0, der.seq(pbes2, der.octets(sealed))), attrs)
-    auth_safe = der.seq(_content_info_data(der.seq(cert_bag)), _content_info_data(der.seq(key_bag)))
+    auth_safe = der.seq(_content_info_data(der.seq(cert_bag, *other_bags)), _content_info_data(der.seq(key_bag)))
     mac_salt = os.urandom(16)
     mac_key = pkcs12_kdf(password, mac_salt, 3, ITERATIONS, 32)
     digest = hmac.new(mac_key, auth_safe, hashlib.sha256).digest()

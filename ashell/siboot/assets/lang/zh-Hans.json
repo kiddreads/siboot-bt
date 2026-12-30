@@ -1357,5 +1357,15 @@
 "“%@” has run out. Import a new certificate and profile in Settings, under Signing, or pick your Apple ID there.": "“%@”已过期。请在“设置”的“签名”下导入新的证书和描述文件，或在那里选择你的 Apple ID。",
 "“%@” isn't an IPv4 address. It should look like 192.168.1.42.": "“%@”不是 IPv4 地址。它应该类似 192.168.1.42。",
 "› Developer Mode": "› 开发者模式",
-"✓ Paired": "✓ 已配对"
+"✓ Paired": "✓ 已配对",
+"Export for other apps": "导出给其他应用",
+"Saves the certificate, its key and a provisioning profile in Files, for other signers and Blockintouch.": "将证书、密钥和描述文件存到“文件”中，供其他签名工具和 Blockintouch 使用。",
+"On a free account, what this certificate signs lasts 7 days. Keep these files private: anyone with them can sign apps as you.": "使用免费账户时，此证书签名的应用有效期为 7 天。请妥善保管这些文件：任何拿到它们的人都能以你的身份签名应用。",
+"None, leave it empty": "无，留空即可",
+"No provisioning profile was added. Install an app, then export again.": "未添加描述文件。请先安装一个应用，然后重新导出。",
+"Export certificate (.p12)": "导出证书 (.p12)",
+"Export with no password": "不设密码导出",
+"LiveContainer and AltSign use an empty password.": "LiveContainer 和 AltSign 使用空密码。",
+"Getting a provisioning profile": "正在获取描述文件",
+"Getting the certificate": "正在获取证书"
 }

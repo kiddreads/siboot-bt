@@ -2226,8 +2226,18 @@ function certsBody() {
         message: 'Apps signed with “' + c.name + '” stop opening until they’re signed again.',
         onok: () => act('revoke', {serial: c.serial})}), {small: true, danger: true, disabled: busy()}));
   };
+  const made = S.exported;
   return [
     taskBox('certs'),
+    card(sectionTitle('share', 'Export for other apps'),
+      meta('Saves the certificate, its key and a provisioning profile in Files, for other signers and Blockintouch.'),
+      meta('On a free account, what this certificate signs lasts 7 days. Keep these files private: anyone with them can sign apps as you.'),
+      made && h('div', {class: 'rows'}, made.password ? kv('Password', raw(made.password)) : kv('Password', 'None, leave it empty')),
+      made && !made.profile && meta('No provisioning profile was added. Install an app, then export again.'),
+      h('div', {class: 'btns'},
+        primary('Export certificate (.p12)', () => act('export_bundle'), {icon: 'share', disabled: busy()}),
+        secondary('Export with no password', () => act('export_bundle', {empty: true}), {disabled: busy()})),
+      meta('LiveContainer and AltSign use an empty password.')),
     card(h('div', {class: 'btns'}, secondary(certs ? 'Reload' : 'Load certificates', () => act('certs'), {disabled: busy()})),
       certs && (certs.length ? h('div', {class: 'rows'}, certs.map(row)) : meta('No certificates.'))),
     card(sectionTitle('file', 'From another device'),

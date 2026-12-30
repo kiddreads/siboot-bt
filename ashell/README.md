@@ -91,6 +91,7 @@ imports from as it is.
 | `siboot pairing save [folder]` | Saves the pairing file. `siboot pairing import <file>` imports one, and `siboot pairing apps` writes it into the apps that use it. |
 | `siboot devmode` | Shows Developer Mode in Settings. |
 | `siboot loopback` | Says whether Loopback is `on` or `off`. |
+| `siboot certificate [empty]` | Exports the signing certificate for another signer ([below](#exporting-the-certificate)), with a random password, or none with `empty`. |
 | `siboot update` | Puts the published build in place of this one (also: About › Check for updates, which starts siboot again into it; or the install line again). |
 | `siboot log` | Prints siboot's log, to share when something goes wrong. |
 | `siboot --version` | Its version. |
@@ -304,6 +305,16 @@ Settings › **Add an Apple ID** keeps more than one signed in
 ([`siboot/apple/accounts.py`](siboot/apple/accounts.py)), each with its own key,
 certificate and identity. Installs and the tools use the one with the check mark;
 a refresh uses the one that signed the app.
+
+### Exporting the certificate
+
+Tools › Certificates › **Export certificate (.p12)**, or `siboot certificate`, writes the Apple Account team's signing
+certificate and private key to Files (On My iPhone › a-Shell › siboot): `siboot-certificate.p12` with Apple's
+intermediate and root, `siboot.mobileprovision` (a wildcard App ID's profile, else the newest App ID's, when the team has
+one), `siboot-certificate.txt` with the password and team ID, and `siboot-certificate.zip` with those files, which
+Settings › Signing imports when it holds a profile. The password is random, or empty (**Export with no password**), as
+LiveContainer and AltSign use it. With no certificate yet, siboot signs in and makes one, asking before it revokes any.
+On a free account what it signs lasts 7 days. Keep the files private: anyone with them can sign apps as you.
 
 ### One certificate on two devices
 

@@ -8,12 +8,16 @@ sets signing up for it.
   nothing is added that isn't in it. What's missing is said.
 * The 64 MB main-thread stack is in the Mach-O, linked into the app; signing
   leaves it, and it's read here to say so.
+* The keychain groups the app asks for are kept, with the team in place of the
+  BLOCKINTCH its build writes: each Bedrock version's Xbox sign-in has one.
 * Frameworks/libhorizon_ios.dylib is signed with every other library.
 * The blockintouch:// URL scheme stays (put back if it was taken out)."""
 
+import io
+import plistlib
 import struct
 
-from .sign import codesign, macho
+from .sign import bundle, codesign, macho
 
 BUNDLE_ID = "com.blockintouch.app"
 NAME = "Blockintouch"
@@ -21,6 +25,8 @@ SCHEME = "blockintouch"
 LIBRARY = "Frameworks/libhorizon_ios.dylib"
 STACK = 0x4000000                       # project.yml: -Wl,-stack_size,0x4000000
 LC_MAIN = 0x80000028
+PLACEHOLDER = "BLOCKINTCH."             # Blockintouch.entitlements: the team its signer puts in
+KEYCHAIN = "keychain-access-groups"
 
 BANNER = "Blockintouch detected, applying Blockintouch profile"
 INCREASED_MEMORY = "com.apple.developer.kernel.increased-memory-limit"
@@ -66,6 +72,53 @@ def stack_size(data):
         if cmd == LC_MAIN and len(c) >= 24:
             return struct.unpack_from("<Q", c, 16)[0]
     return 0
+
+
+def _embedded(f, length):
+    """The entitlements a Mach-O was built with, from `f` at its start; {} when
+    it has none or they can't be read. The signature is at its end, so what is
+    before it is read past, not kept."""
+    try:
+        head, _ = codesign.first_head(f, length)
+        at, size = next((struct.unpack_from("<II", c, 8) for cmd, c in macho.commands(head)
+                         if cmd == codesign.LC_CODE_SIGNATURE and len(c) >= 16), (0, 0))
+        if not 12 <= size <= 16 << 20:
+            return {}
+        skip = at - len(head)
+        while skip > 0:
+            skip -= len(codesign.read_exact(f, min(skip, 1 << 20)))
+        blob = head[at:at + size]
+        blob += codesign.read_exact(f, size - len(blob))
+        magic, _, count = struct.unpack_from(">III", blob)
+        if magic != codesign.CSMAGIC_EMBEDDED_SIGNATURE:
+            return {}
+        for i in range(min(count, 32)):
+            slot, offset = struct.unpack_from(">II", blob, 12 + 8 * i)
+            if slot == codesign.SLOT_ENTITLEMENTS:
+                magic, end = struct.unpack_from(">II", blob, offset)
+                found = plistlib.loads(blob[offset + 8:offset + end])
+                return found if magic == codesign.CSMAGIC_ENTITLEMENTS and isinstance(found, dict) else {}
+    except (codesign.SignError, struct.error, ValueError, OSError, EOFError, plistlib.InvalidFileException):
+        pass
+    return {}
+
+
+def keychain_groups(ipa, main, prefix):
+    """The keychain groups the app `main` of `ipa` (bundle.Ipa) asks for, under
+    `prefix` in place of the placeholder; [] when it asks for none. Another
+    team's are left out: iOS wouldn't install the app with them."""
+    entry = ipa.files.get("%s/%s" % (main.dir, main.executable))
+    if entry is None:
+        return []
+    if entry.streamed is None:
+        found = _embedded(io.BytesIO(entry.data), len(entry.data))
+    else:
+        with bundle.archive(ipa.path) as z, z.open(entry.raw) as f:
+            found = _embedded(f, entry.streamed)
+    listed = found.get(KEYCHAIN)
+    listed = [g.replace(PLACEHOLDER, prefix + ".", 1) if g.startswith(PLACEHOLDER) else g
+              for g in listed if isinstance(g, str)] if isinstance(listed, list) else []
+    return [g for g in listed if g.startswith(prefix + ".")]
 
 
 def summary(original_id, new_id, entitlements, stack, library, scheme_added, signed_with_own):
