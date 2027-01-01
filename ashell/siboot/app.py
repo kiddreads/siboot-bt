@@ -1703,6 +1703,8 @@ class App:
 
     def install_run(self, c, custom):
         build = c["build"]
+        if build == catalog.CUSTOM:
+            bundle.archive(custom["path"]).close()      # before the pairing and the sign-in, not after
         kept = self.customizer.kept(build)
         choices = kept.choices()
         if build == catalog.CUSTOM:

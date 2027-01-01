@@ -1672,7 +1672,7 @@ function importControl() {
 
 function upload(file) {
   if (!file) return;
-  if (busy()) return toast('siboot is busy.', true);
+  if (busy() || ui.upload) return toast('siboot is busy.', true);
   ui.upload = {name: file.name, pct: 0};
   render();
   sendFile('api/upload', file, ui.upload).then(j => {

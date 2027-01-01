@@ -322,9 +322,20 @@ class Handler(BaseHTTPRequestHandler):
     def _upload(self, app):
         """An IPA picked from Files: written to downloads/Custom.part, then
         read for what it is, and kept in place of the last import when it's an
-        app (App.set_custom)."""
-        if app.busy():
+        app (App.set_custom). One at a time, and nothing else meanwhile:
+        another one, or a link's download, would write over the same file."""
+        if not app.busy_lock.acquire(blocking=False):
             return {"ok": False, "message": app_mod.BUSY}
+        try:
+            r = self._take_ipa(app)
+        finally:
+            app.busy_lock.release()
+        log("import: %s" % ("%(name)s %(version)s, %(size)d bytes" % r["custom"] if r["ok"] else
+                            "the file from Files wasn't taken (%s bytes): %s" % (
+                                self.headers.get("Content-Length"), r["message"])))
+        return r
+
+    def _take_ipa(self, app):
         part = os.path.join(catalog.downloads_dir(), app_mod.CUSTOM_PART)
         failure = self._received(part)
         if failure is None and not catalog.is_zip(part):

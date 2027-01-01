@@ -239,6 +239,13 @@ class Bundles(unittest.TestCase):
         with self.assertRaises(bundle.BundleError) as e:
             bundle.peek(junk)
         self.assertEqual(str(e.exception), "This file is not an IPA.")
+        # One cut short, as a download picked before it ended, and one that's gone, say so.
+        with open(path, "rb") as f, open(junk, "wb") as cut:
+            cut.write(f.read()[:-200])
+        with self.assertRaisesRegex(bundle.BundleError, "incomplete or damaged"):
+            bundle.peek(junk)
+        with self.assertRaisesRegex(bundle.BundleError, "isn't there anymore"):
+            bundle.peek(os.path.join(d, "gone.ipa"))
         helpers.rmtree(d)
 
     @unittest.skipUnless(helpers.RUST, "SIBOOT_RUST (the rootshell build's debug build) not set")

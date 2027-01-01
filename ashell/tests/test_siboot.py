@@ -830,6 +830,29 @@ class Page(unittest.TestCase):
         self.assertEqual((kept["bundle_id"], bundle.peek(kept["path"]).id), ("com.SideStore.SideStore",) * 2)
         self.assertFalse(os.path.exists(os.path.join(catalog.downloads_dir(), "Custom.part")))
 
+    def test_one_ipa_from_files_at_a_time(self):
+        """A second one picked while the first is still coming is refused, and
+        the first arrives whole (both went into Custom.part)."""
+        data = ipa_bytes("com.example.first")
+        half = len(data) // 2
+        head = ("POST /%s/api/upload HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Length: %d\r\n\r\n" % (
+            self.key, self.port, len(data))).encode()
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as s:
+            s.sendall(head + data[:half])
+            for _ in range(100):
+                if self.app.busy():
+                    break
+                time.sleep(0.05)
+            self.assertTrue(self.app.busy())
+            r = json.loads(self.request("POST", "/%s/api/upload" % self.key, b"PK")[2])
+            self.assertEqual(r, {"ok": False, "message": app_mod.BUSY})
+            s.sendall(data[half:])
+            answer = b"".join(iter(lambda: s.recv(65536), b""))
+        r = json.loads(answer.split(b"\r\n\r\n", 1)[1])
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["custom"]["bundle_id"], "com.example.first")
+        self.assertFalse(self.app.busy())
+
     def test_sidestores_certificate_link_answers_with_a_page(self):
         status, _, page = self.request("GET", "/%s/certificate?data=nothing" % self.key)
         self.assertEqual(status, 200)

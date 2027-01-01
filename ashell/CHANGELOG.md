@@ -2,6 +2,13 @@
 
 About › Release notes shows them, newest first.
 
+## 2.6.3 (January 2027)
+
+- **"This file is not an IPA" says what's wrong**: an IPA that's incomplete (picked in Files before its download ended,
+  say) or no longer there is now told apart from a file that isn't one, and how big it is is shown.
+- **Picking a second IPA while one is still being sent** no longer damages both.
+- The log says what came of an IPA picked in Files.
+
 ## 2.6.2 (December 2026)
 
 - **Export certificate (.p12)** (Tools › Certificates, or `siboot certificate`): your team's signing certificate and key

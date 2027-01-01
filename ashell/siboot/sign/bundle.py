@@ -80,11 +80,31 @@ class Plan:
 
 def archive(path):
     """The IPA's zip directory. Python's zipfile looks for it in the last
-    64 KB only, so a file that is no zip is refused at once."""
+    64 KB only, so a file that is no zip is refused at once. It's the last
+    thing in a zip: a file that starts as one and has none was cut short (a
+    download picked in Files before it ended, say), which isn't the same as
+    one that never was an IPA."""
     try:
         return zipfile.ZipFile(path)
-    except (zipfile.BadZipFile, OSError, ValueError):
-        raise BundleError("This file is not an IPA.")
+    except FileNotFoundError:
+        raise BundleError("The IPA isn't there anymore. Choose it again.")
+    except OSError as e:
+        raise BundleError("The IPA can't be read (%s)." % (e.strerror or e))
+    except (zipfile.BadZipFile, ValueError):
+        size = _cut_short(path)
+        if size is None:
+            raise BundleError("This file is not an IPA.")
+        raise BundleError("This IPA is incomplete or damaged (%.1f MB). Download it again, or paste its link in siboot."
+                          % (size / 1000000))
+
+
+def _cut_short(path):
+    """The size of a file that starts as a zip does; None for any other."""
+    try:
+        with open(path, "rb") as f:
+            return f.seek(0, 2) if f.read(4) == b"PK\x03\x04" else None
+    except OSError:
+        return None
 
 
 def _mode(info):
