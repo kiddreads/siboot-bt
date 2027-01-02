@@ -89,7 +89,7 @@ class Developer:
         for part in PARTS:
             try:
                 self.read(part, p, team)
-            except portal.Lost:
+            except (portal.Lost, portal.SignedOut):
                 raise
             except portal.PortalError as e:
                 log("portal: the %s: %s" % (PARTS[part], e))
@@ -198,7 +198,7 @@ class Developer:
             try:
                 p.delete_profile(team.id, profile_id)
                 done += 1
-            except portal.Lost:
+            except (portal.Lost, portal.SignedOut):
                 raise
             except portal.PortalError as e:
                 refused = refused or e

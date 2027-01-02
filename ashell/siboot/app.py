@@ -1284,7 +1284,7 @@ class App:
         return pair
 
     def portal(self, apple):
-        return portal_mod.Portal(apple[0], apple[1])
+        return portal_mod.Portal(apple[0], apple[1], self._save_account)
 
     def team(self, apple):
         """The team that signs: saved, or asked once when Apple lists several."""

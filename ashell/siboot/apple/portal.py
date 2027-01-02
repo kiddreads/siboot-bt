@@ -11,13 +11,15 @@ import datetime
 import json
 import os
 import plistlib
+import threading
 import uuid
 
 from .. import crypto, der, http, state
 from ..log import line as log
-from . import anisette
+from . import anisette, gsa
 
 MACHINE_NAME = "siboot"
+SESSION_ENDED = 1100        # any call's code when Apple no longer takes the sign-in's Xcode token
 CERTS_FULL = 7460           # submitDevelopmentCSR's code when the team has no room for a certificate
 FREE_APP_IDS = 10           # App IDs a free team may hold at once (they expire 7 days after creation)
 
@@ -55,6 +57,15 @@ class Lost(PortalError):
         return ("siboot lost the connection to Apple%s. Nothing is wrong with %syour Apple ID: check the internet "
                 "connection, then try again. On mobile data, Wi-Fi is more reliable. (%s)"
                 % (doing, "the app or " if doing else "", self.message))
+
+
+class SignedOut(PortalError):
+    """Apple ended the sign-in before its token said it would (code 1100), and
+    gave no new token that works. The next try doesn't use the old one: it
+    asks for the password."""
+
+    def __str__(self):
+        return "Apple ended this Apple ID's sign-in. Try again, and siboot asks you to sign in."
 
 
 class DevCert:
@@ -218,8 +229,11 @@ def ios_certificate(c):
 
 
 class Portal:
-    def __init__(self, gs, account):
-        self.gs, self.account = gs, account
+    """`keep(account)` saves a sign-in whose token was renewed (App's, which
+    doesn't once the task is cancelled)."""
+
+    def __init__(self, gs, account, keep=None):
+        self.gs, self.account, self.keep = gs, account, keep
         self.home = account.home if account else ""
 
     def _headers(self):
@@ -236,6 +250,77 @@ class Portal:
         return h
 
     def call(self, endpoint, team=None, body=None):
+        """One request. Apple can end a token before the time it gave it
+        (1100, "Your session has expired"): then once more with a new one."""
+        token = self.account.xcode_token if self.account else ""
+        try:
+            return self._call(endpoint, team, body)
+        except PortalError as e:
+            if e.code != SESSION_ENDED:
+                raise
+        renewed = self._renew(token)
+        try:
+            return self._call(endpoint, team, body)
+        except PortalError as e:
+            if e.code != SESSION_ENDED:
+                raise
+            self._ended(renewed, forget=True)       # or the next try would only renew it again
+            raise SignedOut(e.message, e.code) from e
+
+    def _renew(self, token):
+        """A new token in place of `token`, which Apple refused: asked for
+        with the saved sign-in, without the password, by the first of the
+        requests made at the same time. The token in use from then on.
+        SignedOut when Apple gives none; what may only be a bad moment (no
+        connection, the anisette server, too many requests) is said as it is,
+        and leaves the sign-in alone."""
+        account = self.account
+        with _renewing:
+            if account.xcode_token != token:
+                return account.xcode_token          # another request's
+            if account.idms_token:
+                log("portal: Apple ended the token early; asking for a new one")
+                try:
+                    gsa.app_token(self.gs, account)
+                except (gsa.Offline, gsa.Unreachable) as e:
+                    raise Lost(str(e)) from e
+                except (gsa.AnisetteFailed, gsa.ServiceRefused, gsa.Stop) as e:
+                    raise PortalError(str(e)) from e
+                except gsa.LoginError as e:
+                    log("portal: no new token: %s" % e)
+                else:
+                    if self.keep and gsa.saved_session(self.home):
+                        try:
+                            self.keep(account)
+                        except OSError:
+                            pass
+                    return account.xcode_token
+        self._ended(token)
+        raise SignedOut("Your session has expired", SESSION_ENDED)
+
+    def _ended(self, token, forget=False):
+        """`token` counts as run out, here and on the disk, so it isn't used
+        again (App.apple); with `forget`, only the email of its sign-in is
+        kept. Not a sign-in made since."""
+        account = self.account
+        with _renewing:
+            if account.xcode_token != token:
+                return
+            log("portal: the sign-in is over")
+            account.xcode_expiry_ms = 0
+            saved = gsa.saved_session(self.home)
+            if not saved or saved.adsid != account.adsid:
+                return
+            try:
+                if forget:
+                    gsa.forget_session(self.home)
+                else:
+                    saved.xcode_expiry_ms = 0
+                    saved.save()
+            except OSError:
+                pass
+
+    def _call(self, endpoint, team=None, body=None):
         platform = "" if endpoint == "listTeams" else "ios/"
         url = "https://developerservices2.apple.com/services/QH65B2/%s%s.action?clientId=XABBG36SBA" % (
             platform, endpoint)
@@ -440,7 +525,7 @@ class Portal:
                 return g["id"]
         try:
             return self.add_group(team, group, "siboot %s" % group)
-        except Lost:
+        except (Lost, SignedOut):
             raise
         except PortalError as e:
             log("portal: cannot create group %s: %s" % (group, e))
@@ -452,14 +537,14 @@ class Portal:
         if app.features.get(APP_GROUPS) is not True:
             try:
                 self.update_features(team, app, {APP_GROUPS: True})
-            except Lost:
+            except (Lost, SignedOut):
                 raise
             except PortalError:
                 return False
         try:
             self.call("assignApplicationGroupToAppId", team, {"appIdId": app.id, "applicationGroups": group_id})
             return True
-        except Lost:
+        except (Lost, SignedOut):
             raise
         except PortalError:
             return False
@@ -527,6 +612,11 @@ class Portal:
         except (ValueError, KeyError, IndexError, TypeError):
             pass
         raise PortalError("Apple refused %s (HTTP %d): %s" % (capability, r.status, detail))
+
+
+# One at a time: an install asks for several things at once, each through the
+# same sign-in.
+_renewing = threading.Lock()
 
 
 def signs_with(key, home=""):

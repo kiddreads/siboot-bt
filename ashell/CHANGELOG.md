@@ -2,6 +2,17 @@
 
 About › Release notes shows them, newest first.
 
+## 2.6.3 (January 2027)
+
+- **Sign-in gets past Apple's error -20970**, "Your account information was entered incorrectly". Since 1 January Apple
+  refuses the serial number siboot signed in with, whatever the address. siboot now uses another (FrizzleM's siboot
+  2.6.2). Apple may ask for a verification code again.
+- SideStore gets the new number too. If its own sign-in stops at -20970, install it again with siboot, or give it a
+  pairing file under Pairing.
+- If you typed `C02000000000` yourself in Settings › Anisette server › Client config, reset it there.
+- **"Your session has expired" (Apple code 1100) no longer leaves you stuck.** siboot gets a new session by itself and
+  goes on, or asks you to sign in when you try again.
+
 ## 2.6.2 (December 2026)
 
 - **Export certificate (.p12)** (Tools › Certificates, or `siboot certificate`): your team's signing certificate and key

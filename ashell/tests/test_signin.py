@@ -22,6 +22,7 @@ import sys
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,7 +43,8 @@ SERIAL = "X-Apple-I-SRL-NO"
 class GrandSlam:
     """Apple's side, one for every server of a test. `refuse(n)`: whether the
     `n`th identity Apple sees (from 1) gets -29004, each time it's offered. An
-    `init` that names no app gets -20970 before that, whoever it's for."""
+    `init` that names no app, or sends one of `refused_serials`, gets -20970
+    before that, whoever it's for."""
 
     def __init__(self, refuse=lambda n: False, password="right"):
         self.refuse, self.password, self.down = refuse, password, None
@@ -52,6 +54,7 @@ class GrandSlam:
         self.bad_client = "<macOS;"         # Apple's edge answers these with HTTP 503
         self.turned_down = None             # (HTTP status, error number) for a provisioning request with a serial number
         self.asked_with = []                # the serial number of each provisioning request, or None
+        self.refused_serials = ("C02000000000",)
 
     def provisioning(self, serial):
         """(HTTP status, error number) for one of the two requests."""
@@ -62,7 +65,7 @@ class GrandSlam:
         device = r["cpd"]["X-Mme-Device-Id"]
         self.apps.add((r["o"], app))
         self.cpds.append(r["cpd"])
-        if r["o"] == "init" and not app:
+        if r["o"] == "init" and (not app or r["cpd"].get(SERIAL) in self.refused_serials):
             return {"Status": {"ec": -20970, "hsc": 200, "em": "Your account information was entered incorrectly."}}
         with self.lock:
             if device not in self.identities:
@@ -463,19 +466,66 @@ class SerialNumber(Case):
         self.apple.cpds.clear()
         return out
 
-    def earlier(self):
-        """An identity as siboot 2.6.0 left it: its file, and what's in it."""
+    def earlier(self, serial=None):
+        """An identity as siboot 2.6.0 left it, or 2.6.1 with `serial`: its file, and what's in it."""
         a = anisette.Anisette.for_claim(self.servers[0].url, {"client_info": SIERRA, "user_agent": ""},
                                         anisette.CURRENT_MAC)
-        data = plistlib.dumps({"keychain_identifier": a.keychain_id, "adi_pb": b"adi"}, fmt=plistlib.FMT_XML)
+        d = {"keychain_identifier": a.keychain_id, "adi_pb": b"adi"}
+        data = plistlib.dumps(dict(d, serial_number=serial) if serial else d, fmt=plistlib.FMT_XML)
         with open(a.state_path(), "wb") as f:
             f.write(data)
         self.servers[0].minted.append(a.keychain_id)
         return a.state_path(), data
 
     def test_it_is_no_real_macs(self):
-        self.assertEqual((anisette.SERIAL, len(anisette.SERIAL)), ("C02000000000", 12))
+        self.assertEqual((anisette.SERIAL, len(anisette.SERIAL)), ("C02000010000", 12))
         self.assertFalse(anisette.SERIAL[3].isalpha())
+
+    def test_one_made_with_a_number_apple_refuses_makes_way_for_another(self):
+        old, = anisette.RETIRED_SERIALS
+        self.assertNotEqual(old, anisette.SERIAL)
+        apple = self.start()
+        path, _ = self.earlier(old)
+        self.login()
+        self.assertEqual(self.signed_in_with(), {anisette.SERIAL}, "the old one wasn't offered")
+        self.assertEqual(apple.asked_with, [anisette.SERIAL] * 2)
+        with open(path, "rb") as f:
+            self.assertEqual(plistlib.load(f)["serial_number"], anisette.SERIAL)
+
+    def test_which_isnt_a_refusal_of_the_number_now_in_use(self):
+        self.start(refuse=lambda n: n <= 1)
+        self.earlier(anisette.RETIRED_SERIALS[0])
+        self.login()
+        self.assertEqual(self.made(), [anisette.SERIAL] * 2)
+
+    def test_the_saved_sign_in_keeps_its_own_until_another_has_signed_in(self):
+        apple = self.start()
+        _, account = self.login()
+        account.save()
+        path, data = self.earlier(anisette.RETIRED_SERIALS[0])
+        with self.assertRaises(gsa.LoginError):
+            self.login(password="wrong")
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), data)
+        self.login()
+        with open(path, "rb") as f:
+            self.assertEqual(plistlib.load(f)["serial_number"], anisette.SERIAL)
+
+    def test_one_apple_refuses_set_by_hand_is_said_to_be_the_client_configs(self):
+        apple = self.start()
+        for serial, said in ((anisette.RETIRED_SERIALS[0], True), (anisette.SERIAL, False)):
+            anisette.configure({"customSerialNumber": serial})
+            apple.refused_serials = (serial,)
+            with self.assertRaises(gsa.LoginError) as caught:
+                self.login()
+            self.assertIn("-20970", str(caught.exception))
+            self.assertEqual("Reset it in Settings › Client config" in str(caught.exception), said)
+            self.assertEqual(self.signed_in_with(), {serial}, "sent as it is, and one server asked")
+        # Without one of them, it's the address.
+        anisette.configure({})
+        apple.refused_serials = (anisette.SERIAL,)
+        with self.assertRaises(gsa.WrongPassword):
+            self.login()
 
     def test_an_identity_signs_in_with_the_one_it_was_made_with(self):
         apple = self.start()
@@ -860,6 +910,117 @@ class LostConnection(unittest.TestCase):
             self.context("addApplicationGroup").portal.group_id("TEAM", "group.com.example")
         refused = {"assignApplicationGroupToAppId": {"resultCode": 1, "userString": "no"}}
         self.assertFalse(self.context("none", refused).portal.assign_group("TEAM", app, "G"))
+
+
+class Ended(Case):
+    """Apple ends a sign-in's token before the time it gave it: code 1100,
+    "Your session has expired". `good`: the tokens it still takes."""
+
+    def setUp(self):
+        super().setUp()
+        self.good, self.asked, self.renewals, self.saved = {"new"}, [], [], 0
+        self.renew = lambda account: setattr(account, "xcode_token", "new")
+        real = gsa.app_token
+        gsa.app_token = self.app_token
+        self.addCleanup(setattr, gsa, "app_token", real)
+        self.account = gsa.Account("a@example.com", "adsid", "idms", b"sk", b"c", xcode_token="old",
+                                   xcode_expiry_ms=time.time() * 1000 + 3600e3)
+        self.account.save()
+        self.p = portal.Portal(self, self.account, self.keep)
+
+    def keep(self, account):
+        self.saved += 1
+        account.save()
+
+    def app_token(self, gs, account):
+        self.assertIs(gs, self)
+        self.renewals.append(account.xcode_token)
+        self.renew(account)
+        account.xcode_expiry_ms = time.time() * 1000 + 3600e3
+
+    # GrandSlam, as Portal uses it
+    http = property(lambda self: self)
+
+    def portal_headers(self):
+        return anisette.Headers("machine", "otp", "1", "device")
+
+    def base_headers(self, as_json):
+        return bhttp.Headers([])
+
+    def post(self, url, headers=None, body=None):
+        token = headers.get("X-Apple-GS-Token")
+        self.asked.append(token)
+        return Dropped.Answer(plistlib.dumps({"resultCode": 0} if token in self.good else {
+            "resultCode": 1100, "userString": "Your session has expired. Please log in."}))
+
+    def context(self):
+        return install.Context(self.p, portal.Team("TEAM", "Me", "", True), "UDID", "iPhone",
+                               lambda *a: None, lambda text: None, lambda *a: None)
+
+    def refuse(self, error):
+        def renew(account):
+            raise error
+        self.renew = renew
+
+    def test_it_goes_on_with_a_new_token_and_no_password(self):
+        self.assertEqual(self.p.devices("TEAM"), [])
+        self.assertEqual((self.asked, self.renewals, self.saved), (["old", "new"], ["old"], 1))
+        self.assertEqual(gsa.saved_session().xcode_token, "new")
+        self.p.devices("TEAM")
+        self.assertEqual(self.asked[2:], ["new"])
+
+    def test_requests_at_the_same_time_renew_it_once(self):
+        together = threading.Barrier(4)
+        post = self.post
+
+        def at_once(url, headers=None, body=None):
+            answer = post(url, headers, body)
+            if headers.get("X-Apple-GS-Token") == "old":
+                together.wait(10)
+            return answer
+        self.post = at_once
+        with ThreadPoolExecutor(4) as pool:
+            self.assertEqual(list(pool.map(self.p.devices, ["TEAM"] * 4)), [[]] * 4)
+        self.assertEqual(self.renewals, ["old"])
+
+    def test_without_a_new_one_the_next_try_asks_for_the_password(self):
+        self.refuse(gsa.Other("Apple error -22421"))
+        with self.assertRaises(portal.SignedOut) as caught:
+            install.shared(self.context())
+        f = app_mod.sign_failure(caught.exception)
+        self.assertEqual(str(f), "Apple ended this Apple ID's sign-in. Try again, and siboot asks you to sign in.")
+        self.assertIsNone(f.guide, "not the one about a team's limit of devices")
+        self.assertFalse(self.account.token_fresh())
+        self.assertFalse(gsa.saved_session().token_fresh(), "after siboot is restarted too")
+
+    def test_a_new_one_apple_refuses_too_ends_the_sign_in(self):
+        self.good = set()
+        with self.assertRaises(portal.SignedOut):
+            self.p.devices("TEAM")
+        self.assertEqual(self.asked, ["old", "new"])
+        self.assertIsNone(gsa.saved_session(), "or the next try would renew it again, for ever")
+        self.assertEqual(gsa.Account.load().email, "a@example.com")
+
+    def test_a_bad_moment_keeps_the_sign_in(self):
+        for error, kind in ((gsa.Unreachable("dns"), portal.Lost), (gsa.Stop("429"), portal.PortalError),
+                            (gsa.AnisetteFailed("down"), portal.PortalError)):
+            self.refuse(error)
+            with self.assertRaises(kind) as caught:
+                self.p.devices("TEAM")
+            self.assertNotIsInstance(caught.exception, portal.SignedOut)
+            self.assertTrue(gsa.saved_session().token_fresh())
+
+    def test_a_sign_in_that_isnt_saved_isnt_saved_by_it(self):
+        accounts_file = self.account.path("account.plist")      # Side by Side's: theirs, for one install
+        os.remove(accounts_file)
+        self.p.devices("TEAM")
+        self.assertEqual(self.saved, 0)
+        self.assertFalse(os.path.exists(accounts_file))
+
+    def test_other_refusals_are_asked_once(self):
+        self.good = {"old"}
+        self.p.devices("TEAM")
+        self.assertEqual((self.asked, self.renewals), (["old"], []))
 
 
 if __name__ == "__main__":

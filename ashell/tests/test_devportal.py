@@ -232,9 +232,13 @@ class Lists(Portal):
 
     def test_all_refused_is_one_error(self):
         for call in ("listAppIds", "listProvisioningProfiles", "listAllDevelopmentCerts", "listApplicationGroups", "listDevices"):
-            self.at.refuse["ios/" + call] = (1100, "Your session has expired. Please log in.")
-        self.assertEqual(self.refused("portal"), "Your session has expired. Please log in. (Apple code 1100)")
+            self.at.refuse["ios/" + call] = (35, "Not for this team.")
+        self.assertEqual(self.refused("portal"), "Not for this team. (Apple code 35)")
         self.assertIsNone(self.state["app_ids"])
+
+    def test_an_ended_sign_in_is_said_once(self):
+        self.at.refuse["ios/listAppIds"] = (1100, "Your session has expired. Please log in.")
+        self.assertIn("siboot asks you to sign in", self.refused("portal"))
 
     def test_no_connection_is_said_once(self):
         self.done("portal")

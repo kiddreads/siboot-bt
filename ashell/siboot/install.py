@@ -68,8 +68,9 @@ class TooManyApps(InstallError):
 
 def refused(e, message):
     """What to raise for a PortalError `e`: `message`, which says what Apple
-    refused, or a lost connection as it is, since then it refused nothing."""
-    return e if isinstance(e, portal_mod.Lost) else InstallError(message)
+    refused, or a lost connection or an ended sign-in as it is, since then it
+    refused nothing."""
+    return e if isinstance(e, (portal_mod.Lost, portal_mod.SignedOut)) else InstallError(message)
 
 
 def special_of(main, bundles):
@@ -271,7 +272,7 @@ def apple_profile(ctx, sh, main, identifier, build, special):
             ctx.portal.add_capability(team, app_id, INCREASED_MEMORY)
             log("install: Increased Memory Limit on %s" % app_id.identifier)
         except portal_mod.PortalError as e:
-            if memory == REQUIRED or isinstance(e, portal_mod.Lost):
+            if memory == REQUIRED or isinstance(e, (portal_mod.Lost, portal_mod.SignedOut)):
                 raise refused(e, "Apple refused Increased Memory Limit, which %s needs (%s)." % (main.name, e))
             log("install: Increased Memory Limit left out: %s" % e)
     group = None if madeira else (
@@ -285,8 +286,8 @@ def apple_profile(ctx, sh, main, identifier, build, special):
                 grouped = ctx.portal.assign_group(team, app_id, group_id)
             else:
                 log("install: the team refuses app groups")
-        except portal_mod.Lost:
-            raise           # not without its group, for a connection that dropped
+        except (portal_mod.Lost, portal_mod.SignedOut):
+            raise           # not without its group, for a connection that dropped or a sign-in that ended
         except portal_mod.PortalError as e:
             log("install: app group %s: %s" % (group, e))
     ctx.status("Getting the profile for %s" % main.name)

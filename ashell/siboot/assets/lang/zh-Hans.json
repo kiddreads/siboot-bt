@@ -55,6 +55,7 @@
 "A .p12 and its .mobileprovision, together or one at a time, or the .zip they came in. siboot then signs without your Apple ID, and apps last until the certificate or its profile runs out.": "一个 .p12 及其 .mobileprovision，可一起或分别导入，也可以是装有它们的 .zip。此后 siboot 无需你的 Apple ID 即可签名，App 可用到证书或其描述文件过期为止。",
 "A beta track (%@): pre-release builds may be unstable.": "测试版渠道（%@）：预发布版本可能不稳定。",
 "A bundle ID looks like com.example.app: letters, digits, dots and hyphens.": "bundle id 的格式类似 com.example.app：只含字母、数字、点和连字符。",
+"Apple ended this Apple ID's sign-in. Try again, and siboot asks you to sign in.": "Apple 已结束此 Apple ID 的登录。请重试，siboot 会要求您登录。",
 "a free Apple ID": "免费 Apple ID",
 "A free Apple ID gets 10 App IDs a week, one per app.": "免费 Apple ID 每周可获得 10 个 App ID，每个 App 一个。",
 "A new identifier installs a separate copy of the app, with its own data.": "新的标识符会安装一份独立的应用副本，拥有自己的数据。",

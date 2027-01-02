@@ -55,6 +55,7 @@
 "A .p12 and its .mobileprovision, together or one at a time, or the .zip they came in. siboot then signs without your Apple ID, and apps last until the certificate or its profile runs out.": ".p12와 해당 .mobileprovision을 함께 또는 하나씩, 아니면 받은 .zip 그대로 고르세요. 그러면 siboot가 Apple ID 없이 서명하며, 앱은 인증서나 프로파일이 만료될 때까지 쓸 수 있습니다.",
 "A beta track (%@): pre-release builds may be unstable.": "베타 채널(%@): 시험판 빌드는 불안정할 수 있습니다.",
 "A bundle ID looks like com.example.app: letters, digits, dots and hyphens.": "번들 ID는 com.example.app 같은 형식입니다: 영문자, 숫자, 마침표, 하이픈.",
+"Apple ended this Apple ID's sign-in. Try again, and siboot asks you to sign in.": "Apple이 이 Apple ID의 로그인을 종료했습니다. 다시 시도하면 siboot가 로그인을 요청합니다.",
 "a free Apple ID": "무료 Apple ID",
 "A free Apple ID gets 10 App IDs a week, one per app.": "무료 Apple ID는 일주일에 App ID 10개를 받으며, 앱마다 하나씩 씁니다.",
 "A new identifier installs a separate copy of the app, with its own data.": "새 식별자를 쓰면 자체 데이터를 가진 별도의 앱 사본이 설치됩니다.",
