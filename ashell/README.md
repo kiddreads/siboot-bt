@@ -843,7 +843,11 @@ cd ashell && python3 -c "import sys; sys.path.insert(0, '.'); from siboot import
 
 ## What's been tested
 
-- **2.6.3** (January 2027, this copy's number): a session Apple ends early
+- **2.6.4** (January 2027, this copy's number): an anisette server that
+  doesn't answer is left after 6 seconds. Timed from a Mac with a made-up
+  account while ani.iloader.app was down: Apple's answer came after 3 seconds
+  instead of 70. Not tried with a real account or on an iPhone.
+- **2.6.3** (January 2027): a session Apple ends early
   (code 1100) is renewed without the password, or the next try asks for it: only
   against a scripted Apple. And FrizzleM's siboot 2.6.2:
   [sign-in](#signing-in-to-apple) gets past error

@@ -857,14 +857,22 @@ def login(email, password, ask, status, store_client, home=""):
     def trying():
         nonlocal attempts
         attempts += 1
-        status("Signing in to Apple" if attempts == 1 else "Signing in to Apple (attempt %d)" % attempts)
+        if attempts > 1:        # the first is said already
+            status("Signing in to Apple (attempt %d)" % attempts)
 
-    for server in candidate_servers(store_client, home):
+    # Said before the first server has answered, or a slow one looks like a hang.
+    status("Signing in to Apple")
+    servers = candidate_servers(store_client, home)
+    # Those that were slow get longer once the others have been tried.
+    waits = [(s, anisette.SHORT_WAIT if len(servers) > 1 else anisette.LONG_WAIT) for s in servers]
+    for server, wait in waits:
         host = server.removeprefix("https://")
         try:
-            adv = anisette.advertised(http_client(), server)
+            adv = anisette.advertised_within(http_client, server, wait)
         except anisette.AnisetteError as e:
             log("gsa: %s" % e)
+            if not e.reached and wait < anisette.LONG_WAIT and "in time" in str(e):
+                waits.append((server, anisette.LONG_WAIT))
             if not e.reached and not online:
                 check_online()
             online = True
@@ -956,7 +964,7 @@ def resume(keep=None, home=""):
         raise RuntimeError("not signed in")
     route = saved_route(home) or (anisette.chosen() or anisette.SERVERS[0], anisette.ADVERTISED)
     try:
-        adv = anisette.advertised(http_client(), route[0])
+        adv = anisette.advertised_within(http_client, route[0], anisette.LONG_WAIT)
     except anisette.AnisetteError as e:
         if not e.reached:
             check_online()

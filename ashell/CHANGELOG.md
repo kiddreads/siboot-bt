@@ -2,6 +2,11 @@
 
 About › Release notes shows them, newest first.
 
+## 2.6.4 (January 2027)
+
+- **Sign-in no longer hangs on "Signing in".** Some of the anisette servers it needs are down, and siboot waited a
+  minute for the first. It now goes on to the next after 6 seconds, and starts with ones that work.
+
 ## 2.6.3 (January 2027)
 
 - **Sign-in gets past Apple's error -20970**, "Your account information was entered incorrectly". Since 1 January Apple

@@ -95,6 +95,7 @@ class Server(http.server.ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), Handler)
         self.apple, self.client_info, self.broken = apple, client_info, broken
         self.minted, self.asked = [], 0
+        self.woken = threading.Event()      # lets go of those a silent one keeps waiting
         self.url = "http://127.0.0.1:%d" % self.server_address[1]
         threading.Thread(target=self.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
 
@@ -133,6 +134,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/v3/client_info":
             self.server.asked += 1
+            if self.server.broken == "silent" or (self.server.broken == "slow" and self.server.asked == 1):
+                self.server.woken.wait(20)
+                return None
             if self.server.broken == "info":
                 return self.json({"error": "no"}, 500)
             return self.json({"client_info": self.server.client_info, "user_agent": "akd/1.0"})
@@ -234,6 +238,7 @@ class Case(unittest.TestCase):
         for s in self.servers:
             self.addCleanup(s.server_close)
             self.addCleanup(s.shutdown)
+            self.addCleanup(s.woken.set)
         self.patch(anisette, "SERVERS", [s.url for s in self.servers])
         self.patch(gsa, "URL_BAG", self.servers[0].url + "/lookup")
 
@@ -389,7 +394,7 @@ class SignIn(Case):
         with self.assertRaises(gsa.Offline) as caught:
             self.login()
         self.assertIn("seems to have no internet connection", str(caught.exception))
-        self.assertEqual(self.statuses, [], "no attempt was made")
+        self.assertEqual(self.statuses, ["Signing in to Apple"], "no attempt was made")
 
     def test_no_anisette_server(self):
         self.serve(GrandSlam(), broken=[(0, "info"), (1, "provisioning")])
@@ -403,6 +408,30 @@ class SignIn(Case):
             self.login()
         self.assertIn("Pick Auto in Settings › Anisette server", str(caught.exception))
         self.assertIn("“127.0.0.1:%d”" % self.servers[0].server_address[1], str(caught.exception))
+
+    def test_a_silent_server_is_soon_left_for_the_next(self):
+        self.serve(GrandSlam(), broken=[(0, "silent")])
+        self.patch(anisette, "SHORT_WAIT", 0.3)
+        began = time.monotonic()
+        self.login()
+        self.assertLess(time.monotonic() - began, 5)
+        self.assertEqual(gsa.saved_route()[0], self.servers[1].url)
+        self.assertEqual(self.servers[0].asked, 1)
+
+    def test_a_slow_one_gets_longer_when_no_other_works(self):
+        self.serve(GrandSlam(), broken=[(0, "slow"), (1, "info"), (2, "info")])
+        self.patch(anisette, "SHORT_WAIT", 0.3)
+        self.login()
+        self.assertEqual(gsa.saved_route()[0], self.servers[0].url)
+        self.assertEqual(self.servers[0].asked, 2)
+
+    def test_a_saved_sign_in_doesnt_wait_for_a_silent_server(self):
+        self.serve(GrandSlam())
+        self.login()[1].save()
+        self.servers[0].broken = "silent"
+        self.patch(anisette, "LONG_WAIT", 0.3)
+        with self.assertRaises(anisette.AnisetteError):
+            gsa.resume()
 
     def test_what_says_most_is_shown(self):
         # Apple refuses the client at two servers, then a server is down: that says less.
@@ -829,13 +858,13 @@ class ClientConfig(Case):
 class Servers(unittest.TestCase):
     def test_order(self):
         self.assertEqual([gsa.host_of(s) for s in anisette.SERVERS], [
-            "ani.iloader.app", "new.ani.sidestore.io", "ani3.stikstore.app", "ani2.stikstore.app", "ani2.iloader.app",
+            "ani3.stikstore.app", "ani2.stikstore.app", "new.ani.sidestore.io", "ani.iloader.app", "ani2.iloader.app",
             "mac-ani.jkcoxson.com", "ani.jkcoxson.com", "win.ani.sidestore.io"])
 
     def test_which_take_each_others_identities(self):
         # What Madeira is handed: the server the identity is from, then those that take it.
         self.assertEqual(anisette.same_kind("https://ani3.stikstore.app")[:2],
-                         ["https://ani3.stikstore.app", "https://ani.iloader.app"])
+                         ["https://ani3.stikstore.app", "https://ani2.stikstore.app"])
         self.assertEqual(anisette.same_kind("https://ani.jkcoxson.com"),
                          ["https://ani.jkcoxson.com", "https://mac-ani.jkcoxson.com"])
         self.assertEqual(anisette.same_kind("https://ani.example"), ["https://ani.example"])

@@ -23,21 +23,27 @@ import hashlib
 import json
 import os
 import plistlib
+import threading
 import time
 import uuid
 
 from .. import http, state
 from ..log import line as log
 
-# SideInstaller Auto's order (2.7.0). The servers on Apple's macOS library,
-# which take each other's identities, iLoader's first; jkcoxson's two, on it as
+# The servers on Apple's macOS library, which take each other's identities,
+# StikStore's first (SideInstaller Auto has iLoader's first, but both of those
+# stopped answering on 2027-01-01, and SideStore's was too busy); jkcoxson's two, on it as
 # well, but with identities of their own since December 2026 (-45061 both
 # ways); then the one on the Windows library.
-MAC = ["https://ani.iloader.app", "https://new.ani.sidestore.io", "https://ani3.stikstore.app",
-       "https://ani2.stikstore.app", "https://ani2.iloader.app"]
+MAC = ["https://ani3.stikstore.app", "https://ani2.stikstore.app", "https://new.ani.sidestore.io",
+       "https://ani.iloader.app", "https://ani2.iloader.app"]
 NEWER_MAC = ["https://mac-ani.jkcoxson.com", "https://ani.jkcoxson.com"]
 WINDOWS = ["https://win.ani.sidestore.io"]
 SERVERS = MAC + NEWER_MAC + WINDOWS
+# Seconds a server gets to say what it is while there are others to try, and
+# when there are none. Those that work take 2 at most; one that's down took a
+# minute to fail, its addresses being tried one after another.
+SHORT_WAIT, LONG_WAIT = 6, 20
 
 AKD_USER_AGENT = "akd/1.0 CFNetwork/808.1.4"
 # "Mac OS X", not "macOS": since 2026-11-19 Apple answers a client info with
@@ -267,6 +273,27 @@ def advertised(client, server):
     return info
 
 
+def advertised_within(make_client, server, seconds):
+    """`advertised`, or AnisetteError once `seconds` are over, whatever the
+    connection is still waiting for: its own timeout is for each address and
+    each read."""
+    done, answer = threading.Event(), []
+
+    def ask():
+        try:
+            answer.append(advertised(make_client(), server))
+        except Exception as e:
+            answer.append(e)
+        done.set()
+
+    threading.Thread(target=ask, daemon=True).start()
+    if not done.wait(seconds):
+        raise AnisetteError("%s: it did not answer in time" % server, False)
+    if isinstance(answer[0], Exception):
+        raise answer[0]
+    return answer[0]
+
+
 def extra_headers(config):
     """What the client config adds to every request to Apple."""
     return [(CLIENT_FIELDS[k], config[k]) for k in EXTRA_FIELDS if k in config]
@@ -453,7 +480,7 @@ class Anisette:
         # https -> wss; a custom server on the local network may be http -> ws.
         ws_url = "ws" + self.server[len("http"):] + "/v3/provisioning_session"
         try:
-            ws = http.websocket(ws_url, timeout=30)
+            ws = http.websocket(ws_url, timeout=15)
         except http.HttpError as e:
             raise AnisetteError("anisette provisioning socket: %s" % e) from e
         extra = {"X-Apple-I-MD-LU": self.local_user(), "X-Mme-Device-Id": self.device_id()}
@@ -469,7 +496,7 @@ class Anisette:
         try:
             while True:
                 try:
-                    text = ws.next_text(30)
+                    text = ws.next_text(15)
                 except http.HttpError as e:
                     raise AnisetteError("anisette provisioning: %s" % e) from e
                 if text is None:
